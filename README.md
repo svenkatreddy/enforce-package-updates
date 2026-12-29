@@ -1,12 +1,20 @@
-# # enforce-package-updates (epu)
+# enforce-package-updates (epu)
 
-[![Build Status](https://travis-ci.org/svenkatreddy/enforce-package-updates.svg?branch=master)](https://travis-ci.org/svenkatreddy/enforce-package-updates)
+[![CI](https://github.com/svenkatreddy/enforce-package-updates/actions/workflows/ci.yml/badge.svg)](https://github.com/svenkatreddy/enforce-package-updates/actions/workflows/ci.yml)
 
 [![NPM](https://nodei.co/npm/enforce-package-updates.png?stars=true)](https://nodei.co/npm/enforce-package-updates/)
 
 Enforce package updates on node module or app.
 Keeps your app always up to date with latest packages.
 Provides a config to ignore semver.
+
+Version 2 asks npm itself what is outdated (`npm outdated --json`)
+instead of using the old npm-check engine, which can no longer check
+the registry reliably and then reports everything as up to date.
+The config file and exit codes work the same as before: exit 1 when
+enforced packages are out of date, exit 0 when they are not.
+Note that Dependabot and Renovate cover a lot of this ground now.
+This tool is still handy as a local pretest or precommit gate.
 
 ## Install
 ```
@@ -57,7 +65,7 @@ Following example ignores chai, prettier, eslint-plugin-prettier
 ### ignoreDependencies
 This enable to ignore all dependencies. Enforce only on **devDependencies**.
 Default value is `false`.
-Following exmaple ignore all `dependencies`
+Following example ignores all `dependencies`
 ```
 {
   "ignoreDependencies": true
@@ -77,7 +85,7 @@ Following exmaple ignore all `devDependencies`
 ### checkModuleswithName 
 Enforces only on certain packages with specified name.
 Especially useful if you use namespace packages
-Following example only enforces updates on packes including `@babel`
+Following example only enforces updates on packages including `@babel`
 ```
 {
   "checkModuleswithName": "@babel"
