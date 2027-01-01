@@ -22,6 +22,18 @@ function runNpmOutdated(cwd) {
       (error, stdout) => {
         if (stdout && stdout.trim()) {
           // Outdated packages make npm exit 1, the JSON is still valid.
+          // Registry failures also print JSON, but with an error key.
+          // That is a failed check, never an up to date result.
+          try {
+            const data = JSON.parse(stdout);
+            if (data && data.error) {
+              reject(new Error(data.error.summary || "npm outdated failed"));
+              return;
+            }
+          } catch (parseError) {
+            reject(parseError);
+            return;
+          }
           resolve(stdout);
           return;
         }
@@ -95,11 +107,14 @@ function readDependencyTypes(cwd) {
 // same package is installed in more than one place.
 function parseOutdated(stdout, dependencyTypes) {
   const data = JSON.parse(stdout || "{}");
+  if (data && data.error) {
+    throw new Error(data.error.summary || "npm outdated failed");
+  }
   const packages = [];
   for (const [moduleName, info] of Object.entries(data)) {
     const entries = Array.isArray(info) ? info : [info];
     for (const entry of entries) {
-      const current = entry.current || entry.wanted || null;
+      const current = entry.current || null;
       const latest = entry.latest || null;
       if (!latest) {
         continue;
@@ -109,7 +124,9 @@ function parseOutdated(stdout, dependencyTypes) {
         current,
         wanted: entry.wanted || null,
         latest,
-        bump: getBump(current, latest),
+        // No current version means the package is not installed at
+        // all. That fails the gate even when wanted equals latest.
+        bump: current ? getBump(current, latest) : "missing",
         devDependency: dependencyTypes.get(moduleName) === true
       });
     }
@@ -178,7 +195,8 @@ async function checkDependencies(config = {}, options = {}) {
   }
 
   if (shouldExit) {
-    process.exit(exitCode);
+    // exitCode lets buffered output flush, process.exit can cut it.
+    process.exitCode = exitCode;
   }
   return { exitCode, outdatedPackages };
 }

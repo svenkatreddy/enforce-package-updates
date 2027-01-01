@@ -3,6 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const outdated = require("../outdated");
+const { spawnSync } = require("child_process");
 const { parseOutdated, filterOutdated, getBump } = outdated;
 
 // Fixture shaped like real `npm outdated --json` output. Tests never
@@ -187,6 +188,37 @@ describe("outdated.js", () => {
         { cwd: makeProject(), run: async () => fixture, exit: false, log: silentLog }
       );
       assert.equal(result.exitCode, 0);
+    });
+
+    it("fails when npm prints an error object instead of packages", async () => {
+      const errorJson = JSON.stringify({
+        error: { code: "ENOTFOUND", summary: "registry unreachable" }
+      });
+      assert.throws(() => parseOutdated(errorJson, new Map()), /registry unreachable/);
+      const result = await outdated(
+        {},
+        { cwd: makeProject(), run: async () => errorJson, exit: false, log: silentLog }
+      );
+      assert.equal(result.exitCode, 1);
+    });
+
+    it("flags a package that is not installed at all", () => {
+      const missing = JSON.stringify({
+        lodash: { wanted: "4.17.21", latest: "4.17.21", dependent: "fixture" }
+      });
+      const packages = parseOutdated(missing, new Map());
+      assert.equal(packages[0].bump, "missing");
+      assert.equal(filterOutdated(packages, {}).length, 1);
+    });
+
+    it("sets the process exit code by default", () => {
+      const script = [
+        "const outdated = require(" + JSON.stringify(path.join(__dirname, "..", "outdated")) + ");",
+        "outdated({}, { cwd: " + JSON.stringify(makeProject()) + ", run: async () => " + JSON.stringify(fixture) + " });"
+      ].join("\n");
+      const child = spawnSync(process.execPath, ["-e", script], { encoding: "utf8" });
+      assert.equal(child.status, 1);
+      assert.match(child.stderr, /out of date/);
     });
 
     it("exits 1 when npm itself fails", async () => {

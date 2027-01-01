@@ -20,7 +20,7 @@ async function start() {
   const result = await outdated(config, { exit: false });
   const results = perf.stop("epu-flow");
   console.log(`It took ${results.preciseWords}`);
-  process.exit(result.exitCode);
+  process.exitCode = result.exitCode;
 }
 
 start();
