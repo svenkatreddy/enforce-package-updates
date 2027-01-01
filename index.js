@@ -6,7 +6,7 @@ const fs = require("fs");
 const perf = require("execution-time")();
 const outdated = require("./outdated");
 
-function start() {
+async function start() {
   perf.start("epu-flow");
 
   const configFile = path.resolve(cwd, "epu-config.json");
@@ -17,7 +17,10 @@ function start() {
     const contents = fs.readFileSync(configFile, "utf-8");
     config = JSON.parse(contents);
   }
-  outdated(config);
+  const result = await outdated(config, { exit: false });
+  const results = perf.stop("epu-flow");
+  console.log(`It took ${results.preciseWords}`);
+  process.exitCode = result.exitCode;
 }
 
 start();
